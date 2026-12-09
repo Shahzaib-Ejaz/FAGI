@@ -1,0 +1,176 @@
+name: rerun-cicids2017
+
+# Reruns every CICIDS2017 experiment on the corrected release (Engelen et al. / Liu et al., CNS 2022) on
+# GitHub-hosted runners, split into shards that each fit the 6-hour job limit. The dataset is downloaded from
+# its authors' site in each job and checked against a SHA-256; it is never stored in this repository.
+# Each shard uploads only the model and attack caches it created; later jobs download the caches they need, so
+# the evaluation scripts at the end only read from cache. Start it from the Actions tab ("Run workflow").
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DATA_URL: https://intrusion-detection.distrinet-research.be/CNS2022/Datasets/CICIDS2017_improved.zip
+  DATA_SHA256: 97fdb91d339e2d8cf5627f981b831e5e7e400b981c58181c451a38fd03c48883
+  PYTHONWARNINGS: ignore
+
+jobs:
+  compute:  # base models and transfer attacks, one job per (fold, seed); seed 0 also trains the extra variants
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        fold: [0, 1, 2, 3, 4]
+        seed: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-fagi
+      - run: bash scripts/ci_shard.sh before
+      - run: python experiments/cicids_compute.py --folds ${{ matrix.fold }} --seeds ${{ matrix.seed }} ${{ matrix.seed == 0 && '--extra' || '' }}
+      - if: always()
+        run: bash scripts/ci_shard.sh after
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cache-compute-f${{ matrix.fold }}-s${{ matrix.seed }}
+          path: ci_new_cache/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  attacks:  # the score-minimizing attack suite, one job per (fold, seed)
+    needs: compute
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        fold: [0, 1, 2, 3, 4]
+        seed: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-fagi
+      - uses: actions/download-artifact@v4
+        with:
+          name: cache-compute-f${{ matrix.fold }}-s${{ matrix.seed }}
+          path: experiments/results/cache/
+        continue-on-error: true
+      - run: bash scripts/ci_shard.sh before
+      - run: python experiments/strong_attacks.py --folds ${{ matrix.fold }} --seeds ${{ matrix.seed }} --threads 4 ${{ matrix.seed == 0 && '--extra' || '' }}
+      - if: always()
+        run: bash scripts/ci_shard.sh after
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cache-attacks-f${{ matrix.fold }}-s${{ matrix.seed }}
+          path: ci_new_cache/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  temporal:  # file-order split: models and attack suite, one job per seed
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-fagi
+      - run: bash scripts/ci_shard.sh before
+      - run: |
+          python experiments/cicids_compute.py --protocol temporal --seeds ${{ matrix.seed }}
+          python experiments/strong_attacks.py --protocol temporal --seeds ${{ matrix.seed }} --threads 4
+      - if: always()
+        run: bash scripts/ci_shard.sh after
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cache-temporal-s${{ matrix.seed }}
+          path: ci_new_cache/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  controls:  # models for the DP and reference-pool controls (Section 6.3), one job per (fold, seed)
+    needs: attacks
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        fold: [0, 1, 2, 3, 4]
+        seed: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-fagi
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cache-*-f${{ matrix.fold }}-s${{ matrix.seed }}
+          path: experiments/results/cache/
+          merge-multiple: true
+      - run: bash scripts/ci_shard.sh before
+      - run: |
+          python experiments/extra_controls.py --parts dp --dp_folds ${{ matrix.fold }} --seeds ${{ matrix.seed }} --output /tmp/xc.json
+          if [ ${{ matrix.fold }} -le 2 ]; then
+            python experiments/extra_controls.py --parts poolonly pool10 --pool_folds ${{ matrix.fold }} --seeds ${{ matrix.seed }} --output /tmp/xc.json
+          fi
+      - if: always()
+        run: bash scripts/ci_shard.sh after
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cache-controls-f${{ matrix.fold }}-s${{ matrix.seed }}
+          path: ci_new_cache/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  evaluate:  # every CICIDS2017 results file, read from the merged caches; one job per script
+    needs: [attacks, temporal, controls]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [main, robust_checks, attack_checks, extra_controls]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-fagi
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: cache-*
+          path: experiments/results/cache/
+          merge-multiple: true
+      - name: Run
+        run: |
+          mkdir -p ci_results
+          case "${{ matrix.task }}" in
+            main)
+              python experiments/exp1_cicids_benchmark.py
+              python experiments/mia_canary.py
+              python experiments/exp5_temporal.py
+              python experiments/ablation.py --skip_synthetic
+              cp experiments/results/exp1.json experiments/results/mia_canary.json experiments/results/exp5_temporal.json \
+                 experiments/results/ablation.json ci_results/ ;;
+            robust_checks)
+              python experiments/robust_checks.py
+              cp experiments/results/robust_checks.json ci_results/ ;;
+            attack_checks)
+              python experiments/attack_checks.py --threads 4
+              cp experiments/results/attack_checks.json ci_results/ ;;
+            extra_controls)
+              rm -f experiments/results/extra_controls.json
+              python experiments/extra_controls.py --pool_folds 0 1 2
+              cp experiments/results/extra_controls.json ci_results/ ;;
+          esac
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.task }}
+          path: ci_results/
+          retention-days: 30
+          if-no-files-found: ignore

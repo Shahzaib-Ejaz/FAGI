@@ -183,6 +183,7 @@ def main():
     ap.add_argument("--parts", nargs="*", default=["dp", "poolonly", "pool10", "overlap"])
     ap.add_argument("--pool_folds", type=int, nargs="*", default=[0, 1, 2, 3, 4], help="folds for the pool-only and 10%%-pool protocols")
     ap.add_argument("--seeds", type=int, nargs="*", default=list(CONFIG["seeds"]), help="seeds averaged within each fold")
+    ap.add_argument("--dp_folds", type=int, nargs="*", default=None, help="folds for the DP controls (default: all)")
     args = ap.parse_args()
     out = {"env": env_info(), "tuned": TUNED, "eps": EPS_LIST, "seeds": args.seeds, "pool_folds": args.pool_folds}
     if os.path.exists(args.output):
@@ -192,7 +193,7 @@ def main():
     main_names = ["knn", "gnn", "fagi_no_dp", "fagi", "rf"]
     if "dp" in args.parts:
         F = Folds(args.data_path)
-        r = evaluate(F, ["fagi_clip_only", "fagi_dp_tuned", "fagi", "fagi_no_dp"], seeds=args.seeds)
+        r = evaluate(F, ["fagi_clip_only", "fagi_dp_tuned", "fagi", "fagi_no_dp"], args.dp_folds, seeds=args.seeds)
         out["dp_controls"] = {"models": r, "tests": {**tests(r, [("fagi_clip_only", "fagi"), ("fagi_dp_tuned", "fagi"), ("fagi_no_dp", "fagi_clip_only")], "fixed_0.01_0.5"),
                                                     **tests(r, [("fagi_clip_only", "fagi"), ("fagi_dp_tuned", "fagi"), ("fagi_no_dp", "fagi_clip_only")], "clean")}}
         save_json(out, args.output)

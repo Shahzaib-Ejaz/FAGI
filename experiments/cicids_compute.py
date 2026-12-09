@@ -18,11 +18,12 @@ def main():
     ap.add_argument("--data_path", default="data/cicids2017_improved/")
     ap.add_argument("--protocol", choices=["cv", "temporal"], default="cv")
     ap.add_argument("--seeds", type=int, nargs="*", default=CONFIG["seeds"])
+    ap.add_argument("--folds", type=int, nargs="*", default=None, help="subset of folds (default: all)")
     ap.add_argument("--extra", action="store_true", help="ablation variants, sigma sweep, MIA control, k100 (seed 0)")
     args = ap.parse_args()
     folds = CICIDSFolds(args.data_path, protocol=args.protocol)
     print(f"protocol {args.protocol}, config {folds.hash}, splits {folds.n_splits}", flush=True)
-    for f in range(folds.n_splits):
+    for f in (args.folds if args.folds is not None else range(folds.n_splits)):
         for s in args.seeds:
             for name in SOURCES:
                 folds.result(name, f, s, k100=(args.extra and s == 0 and name in K100))
