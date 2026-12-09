@@ -5,6 +5,18 @@ const fs = require("fs");
 const path = require("path");
 
 const ANON = !!process.env.FAGI_ANON;
+// FAGI_STYLE=springer writes the two-column svjour3 version (International Journal of Information Security).
+const SPRINGER = process.env.FAGI_STYLE === "springer";
+const ROMAN = { I: 1, II: 2, III: 3, IV: 4, V: 5, VI: 6, VII: 7, VIII: 8, IX: 9, X: 10, XI: 11, XII: 12 };
+// The text refers to sections and tables with Roman numerals (IEEE/TMLR layout); Springer numbers them in Arabic.
+function arabicRefs(t) {
+  if (!SPRINGER) return t;
+  const num = (x) => (ROMAN[x] ? String(ROMAN[x]) : x);
+  return t
+    .replace(/\b(Sections?) ([IVX]+)(?:-([A-H]))?/g, (_, w, a, b) => `${w} ${num(a)}${b ? "." + (b.charCodeAt(0) - 64) : ""}`)
+    .replace(/\b(Tables?) ([IVX]+)((?:(?:, | and )[IVX]+)*)\b/g, (_, w, a, rest) =>
+      `${w} ${num(a)}${rest.replace(/[IVX]+/g, num)}`);
+}
 
 const MAP = {
   "ε": "\\ensuremath{\\epsilon}", "σ": "\\ensuremath{\\sigma}", "δ": "\\ensuremath{\\delta}", "τ": "\\ensuremath{\\tau}",
@@ -39,11 +51,11 @@ function anonymize(t) {
 
 // Converts the builder's inline markup (**bold**, *italic*, _{sub}, ^{sup}) plus citation and URL tokens.
 function inline(raw) {
-  raw = anonymize(raw).replace(/"([^"]*)"/g, "“$1”");
+  raw = arabicRefs(anonymize(raw)).replace(/"([^"]*)"/g, "“$1”");
   const parts = raw.split(/(\u0001[^\u0002]*\u0002|https?:\/\/[^\s<>]+?(?=[.,;)]*(?:\s|$))|\*\*[^*]+\*\*|\*[^*]+\*|_\{[^}]+\}|\^\{[^}]+\})/g);
   return parts.map((p) => {
     if (!p) return "";
-    if (p.startsWith("\u0001")) return `\\citep{${p.slice(1, -1)}}`;
+    if (p.startsWith("\u0001")) return SPRINGER ? `\\cite{${p.slice(1, -1)}}` : `\\citep{${p.slice(1, -1)}}`;
     if (/^https?:\/\//.test(p)) return `\\url{${p}}`;
     if (p.startsWith("**")) return `\\textbf{${inline(p.slice(2, -2))}}`;
     if (p.startsWith("_{")) return `\\textsubscript{${esc(p.slice(2, -1))}}`;
@@ -62,7 +74,7 @@ const unnumbered = (title) => (title === "References" ? { kind: "skip" }
 const caption = (text, center = true) => ({ kind: "caption", text, center });
 const tableTitle = (num, title) => [{ kind: "tableTitle", num, title }];
 const spacer = () => ({ kind: "skip" });
-const abstract = (text) => [{ kind: "abstract", tex: inline(text) }];
+const abstract = (text, keywords) => [{ kind: "abstract", tex: inline(text), keywords }];
 const titleBlock = (meta) => meta;
 
 function table(header, rows) {
@@ -98,12 +110,16 @@ function build(meta, items, outPath) {
   const note = (c) => `\\par\\vspace{2pt}{\\footnotesize ${inline(c.text)}\\par}`;
   const closeOpen = () => {
     if (!open) return;
-    if (open.type === "table") out.push(`\\begin{table}[tbp]\n\\centering\n\\small\n\\setlength{\\tabcolsep}{3pt}\n\\caption{${inline(open.title)}}\n${open.tabular}\n\\end{table}\n`);
+    if (open.type === "table") {
+      const env = SPRINGER ? "table*" : "table";
+      out.push(`\\begin{${env}}[tbp]\n\\centering\n\\small\n\\setlength{\\tabcolsep}{3pt}\n\\caption{${inline(open.title)}}\n${open.tabular}\n\\end{${env}}\n`);
+    }
     else if (open.type === "algorithm") out.push(algorithmTex(open.alg));
     else throw new Error("figure without caption");
     open = null;
   };
   const refs = [];
+  let abs = null;
   for (const it of items.flat()) {
     if (it.kind === "skip") continue;
     if (it.kind === "tableTitle") { closeOpen(); open = { type: "table", title: it.title, tabular: "" }; continue; }
@@ -119,7 +135,7 @@ function build(meta, items, outPath) {
         const pdf = open.file.replace(/\.png$/, ".pdf");
         fs.copyFileSync(pdf, path.join(figDir, path.basename(pdf)));
         const cap = it.text.replace(/^Fig\.\s*\d+\.\s*/, "");
-        out.push(`\\begin{figure}[tbp]\n\\centering\n\\includegraphics[width=0.62\\linewidth]{figs/${path.basename(pdf)}}\n\\caption{${inline(cap)}}\n\\end{figure}\n`);
+        out.push(`\\begin{figure}[tbp]\n\\centering\n\\includegraphics[width=${SPRINGER ? "\\linewidth" : "0.62\\linewidth"}]{figs/${path.basename(pdf)}}\n\\caption{${inline(cap)}}\n\\end{figure}\n`);
         open = null;
       } else {
         throw new Error("caption with nothing to attach to: " + it.text.slice(0, 60));
@@ -128,7 +144,10 @@ function build(meta, items, outPath) {
     }
     closeOpen();
     if (it.kind === "reference") { refs.push(it); continue; }
-    if (it.kind === "abstract") { out.push(`\\begin{abstract}\n${it.tex}\n\\end{abstract}\n`); continue; }
+    if (it.kind === "abstract") {
+      if (SPRINGER) { abs = it; continue; }
+      out.push(`\\begin{abstract}\n${it.tex}\n\\end{abstract}\n`); continue;
+    }
     out.push(it.tex + (it.kind === "body" ? "\n" : ""));
   }
   closeOpen();
@@ -175,7 +194,49 @@ ${bib}
 
 \\end{document}
 `;
-  fs.writeFileSync(outPath, tex);
+  const springer = () => {
+    const kw = (abs && abs.keywords ? abs.keywords.replace(/\.$/, "").split(/,\s*/) : []).map((x) => inline(x[0].toUpperCase() + x.slice(1)));
+    return `\\RequirePackage{fix-cm}
+\\documentclass[twocolumn]{svjour3}
+% Built by paper/build_paper.js with FAGI_FORMAT=tex FAGI_STYLE=springer (svjour3, two-column).
+\\smartqed
+\\usepackage[utf8]{inputenc}
+\\usepackage{amsmath,amssymb}
+\\usepackage{graphicx}
+\\usepackage{booktabs}
+\\usepackage{mathptmx}
+\\usepackage{microtype}
+\\usepackage{xurl}
+\\usepackage[hidelinks]{hyperref}
+\\setlength{\\emergencystretch}{1.5em}
+\\journalname{International Journal of Information Security}
+
+\\begin{document}
+
+\\title{${inline(meta.title)}}
+\\author{${esc(meta.author)}}
+\\institute{${esc(meta.author)} \\at
+  ${esc(meta.affiliation)} \\\\
+  \\email{${esc(meta.email)}}}
+\\date{Received: date / Accepted: date}
+
+\\maketitle
+
+\\begin{abstract}
+${abs ? abs.tex : ""}
+\\keywords{${kw.join(" \\and ")}}
+\\end{abstract}
+
+${out.join("\n")}
+
+\\begin{thebibliography}{99}
+${bib}
+\\end{thebibliography}
+
+\\end{document}
+`;
+  };
+  fs.writeFileSync(outPath, SPRINGER ? springer() : tex);
   return Promise.resolve();
 }
 

@@ -159,7 +159,9 @@ function cite(text) {
 const P = (t, o) => L.body(cite(t), o);
 const k = [];
 
-const TITLE = "FAGI: Measuring the Costs of Adversarial Training, Edge Filtering, and Differential Privacy in Graph-Based Threat Detection";
+const SPR = process.env.FAGI_STYLE === "springer";  // International Journal of Information Security version
+const TITLE = SPR ? "Measuring the Costs of Adversarial Training, Edge Filtering and Differential Privacy in a Graph-Based Intrusion Detector"
+  : "FAGI: Measuring the Costs of Adversarial Training, Edge Filtering, and Differential Privacy in Graph-Based Threat Detection";
 const title = L.titleBlock(ANON ? { title: TITLE, author: "Anonymous authors", affiliation: "Paper under double-blind review", email: "" }
   : { title: TITLE, author: "Shahzaib Ejaz", affiliation: "Department of Computer Science, North American University, Houston, TX, USA", email: "sejaz@na.edu" });
 
@@ -185,7 +187,18 @@ const TEMP_TEXT = require("./temporal_text")({ AC: R.attack_checks, TP, TPB, B, 
 
 const abstract = `Adversarial training, edge filtering and differential privacy are each proposed to make learned intrusion detectors safe to deploy, but they are rarely measured together. We stack them in one graph detector, FAGI, and measure what each buys and costs. FAGI classifies a network flow from its nearest neighbors in a reference pool kept apart from the private training data, which lets DP-SGD give a per-flow guarantee (ε_{DP} = ${fx(eC)}, δ = 10^{-6}) to a neighborhood-based model. On CICIDS2017 (${int(ds.sample_rows)} flows sampled from all eight day files, 5 folds × ${nSeeds} seeds) we attack malicious flows with attacks that minimize each model's score through its own inference path, and we compare models at a matched ${fprTxt} false-positive rate, because a model that flags more benign traffic also catches more attacked flows. At ε_{adv} = 0.5, adversarial training keeps ${pct(mf("fagi_no_dp", "0.5"))}% of attacked flows detected, against ${pct(mf("gnn", "0.5"))}% for an undefended GNN and none for any flat model, PGD-trained ones included. DP-SGD gives most of that back (${pct(mf("fagi", "0.5"))}%) and costs ${pp(M(AB.fagi_no_dp.clean), M(AB.fagi.clean))} points of clean accuracy; GNNGuard has no measurable effect. Baselines that use no private data do at least as well as FAGI: a training-free k-NN vote over the pool keeps ${pct(mf("knn", "0.5"))}%${HAVE_XC ? `, and ${XC.short}` : ""}. At default thresholds FAGI looks like the most robust model largely because it flags ${pct(M(B.fagi.fpr), 2)}% of benign flows. ${TEMP_TEXT.short}${HAVE_U ? ` ${U.abstract}` : ""} Loss-based membership inference is at chance even against an overfit control, and a canary audit separates private from non-private models but is too weak to test the accounted ε_{DP}. ${FED_TEXT.short} The results argue for comparing detectors at a matched false-positive rate and for testing simple pool-based baselines before paying for private training.`;
 
-k.push(...L.abstract(abstract, "adversarial machine learning, differential privacy, federated learning, graph neural networks, intrusion detection, API security."));
+const flatMax05 = Math.max(...["rf", "mlp", "mlp_at", "mlp_dp", "cnn"].filter((m) => FX[m]).map((m) => mf(m, "0.5")));
+const knnBoth = HAVE_U && U.knnBeatsFagi && mf("knn", "0.5") >= mf("fagi", "0.5") - 0.01;
+// IJIS asks for 150-250 words.
+const abstractSpringer = `Adversarial training, edge filtering and differential privacy are each proposed to harden learned intrusion detectors, but they are rarely measured together. We stack all three in one graph-based detector and measure what each buys and costs on two public flow datasets, the corrected release of CICIDS2017 and UNSW-NB15. Each model is attacked through its own inference path by attacks that minimize its score, and models are compared at a matched ${fprTxt} false-positive rate, because a detector that flags more benign traffic also catches more attacked flows. On CICIDS2017 at ε_{adv} = 0.5, adversarial training keeps ${pct(mf("fagi_no_dp", "0.5"))}% of attacked flows detected, against ${pct(mf("gnn", "0.5"))}% for an undefended graph neural network and at most ${pct(flatMax05)}% for flat models. DP-SGD, which our neighborhood construction lets us apply with a per-flow guarantee (ε_{DP} = ${fx(eC)}), gives most of that gain back, and edge filtering has no measurable effect. A training-free nearest-neighbor vote over public reference data does at least as well as the private detector${knnBoth ? " on both datasets" : ""}. At default thresholds the private detector looks the most robust, mainly because it flags more benign traffic. Intrusion detectors should be compared at matched false-positive rates, and simple baselines built on public data should be tried before paying for private training.`;
+if (SPR) {
+  const nw = abstractSpringer.split(/\s+/).length;
+  claim(nw >= 150 && nw <= 250, `the Springer abstract has 150 to 250 words (${nw})`);
+  claim(mf("knn", "0.5") >= mf("fagi", "0.5") - 0.01, "the k-NN vote does at least as well as FAGI at 0.5 on CICIDS2017");
+}
+k.push(...L.abstract(SPR ? abstractSpringer : abstract, SPR
+  ? "intrusion detection, adversarial robustness, differential privacy, graph neural networks, evaluation methodology."
+  : "adversarial machine learning, differential privacy, federated learning, graph neural networks, intrusion detection, API security."));
 
 // ---------- I ----------
 k.push(L.section("I. Introduction"));
@@ -386,14 +399,23 @@ k.push(P(`The next tests this design should face are problem-space attacks that 
 k.push(L.section("VIII. Conclusion"));
 k.push(P(`FAGI combines graph detection, adversarial training, edge filtering, and differentially private federated learning, and this paper measures each component instead of assuming it helps. On CICIDS2017, clean detection is easy for every model. Under attacks that minimize each model's score, held to a matched ${fprTxt} false-positive rate, adversarial training keeps the graph detector at ${pct(mf("fagi_no_dp", "0.5"))}% worst-case recall at ε_{adv} = 0.5 where an undefended GNN keeps ${pct(mf("gnn", "0.5"))}%, but with DP-SGD FAGI keeps ${pct(mf("fagi", "0.5"))}%. GNNGuard adds nothing, and an untrained k-NN vote (${pct(mf("knn", "0.5"))}%) matches adversarial training without DP and does better than FAGI. Drawing neighbors from a separate reference pool gives DP-SGD a per-record guarantee for the private half (ε_{DP} = ${fx(eC)}), ${XC.conclusion} DP's cost also falls on the smaller attack classes. ${HAVE_U ? U.conclusion + " " : ""}Code, data loaders, and the scripts that produce every number in this paper are public.`));
 
-k.push(L.unnumbered("Broader Impact Statement"));
+k.push(L.unnumbered(SPR ? "Ethical Considerations" : "Broader Impact Statement"));
 k.push(P(`This paper describes evasion attacks on intrusion detectors. All of these attacks take place purely in feature space, with no requirement that the result be valid protocol traffic. Hence, they indicate where a particular detector is vulnerable, but do not necessarily generate valid malicious traffic, and these types of attack are not novel given the literature we cite. The larger practical risk runs the other way: a defender may over-estimate the robustness a detector provides by reading it at the default threshold, or the privacy guaranteed by the accounted value of ε when some parts of the pipeline are not covered. For this reason we give results at matched rates and make clear the limits of the guarantee. We publish the reference pool without protection, so any organization that adopts such a scheme would be wise to treat it as public data.`));
-k.push(L.unnumbered("Reproducibility Statement"));
-k.push(P(ANON
+if (!SPR) k.push(L.unnumbered("Reproducibility Statement"));
+if (!SPR) k.push(P(ANON
   ? `The code, data loaders, synthetic generators, tests, result files and the scripts that regenerate every table, figure and number in this paper are provided as anonymized supplementary material. Every directional claim in the text is checked against the results file when the paper is built. CICIDS2017 is public; the results file records the SHA-256 checksum of the archive we used, and Section V-A describes the cleaning steps.`
   : `The code, data loaders, synthetic generators, tests, result files and the scripts that regenerate every table, figure and number in this paper are at https://github.com/Shahzaib-Ejaz/FAGI. Every directional claim in the text is checked against the results file when the paper is built. CICIDS2017 is public; the results file records the SHA-256 checksum of the archive we used, and Section V-A describes the cleaning steps.`));
 k.push(L.unnumbered("Acknowledgment"));
-k.push(P(ANON
+if (SPR) k.push(P(`The author thanks Dr. Ihsan Said (North American University) for guidance on research methodology. CICIDS2017 was provided by the Canadian Institute for Cybersecurity, University of New Brunswick, and its corrected release by Engelen et al. and Liu et al. {engelen,liu22}.`));
+if (SPR) {
+  k.push(L.unnumbered("Statements and Declarations"));
+  k.push(P(`**Competing interests.** The author has no relevant financial or non-financial interests to disclose.`));
+  k.push(P(`**Funding.** No funding was received for conducting this study.`));
+  k.push(P(`**Ethics approval.** Not applicable. The study uses public network-flow datasets and synthetic data, and involves no human participants or personal data.`));
+  k.push(P(`**Data availability.** The corrected CICIDS2017 release is available from its authors at https://intrusion-detection.distrinet-research.be/CNS2022/Datasets/ and UNSW-NB15 from its authors {unsw}. The synthetic API sessions are generated by the code below. The results file records the checksums of the archives we used.`));
+  k.push(P(`**Code availability.** The code, data loaders, synthetic generators, tests, result files and the scripts that regenerate every table, figure and number in this paper are at https://github.com/Shahzaib-Ejaz/FAGI. Every directional claim in the text is checked against the results file when the paper is built.`));
+}
+if (!SPR) k.push(P(ANON
   ? `CICIDS2017 was provided by the Canadian Institute for Cybersecurity, University of New Brunswick. The author used an AI assistant for code and drafting and reviewed all content.`
   : `The author thanks Dr. Ihsan Said (North American University) for guidance on research methodology. CICIDS2017 was provided by the Canadian Institute for Cybersecurity, University of New Brunswick. The author used an AI assistant for code and drafting and reviewed all content.`));
 
