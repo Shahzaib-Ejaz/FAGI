@@ -178,7 +178,7 @@ def pool_overlap(data_path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data_path", default="data/cicids2017/")
+    ap.add_argument("--data_path", default="data/cicids2017_improved/")
     ap.add_argument("--output", default="experiments/results/extra_controls.json")
     ap.add_argument("--parts", nargs="*", default=["dp", "poolonly", "pool10", "overlap"])
     ap.add_argument("--pool_folds", type=int, nargs="*", default=[0, 1, 2, 3, 4], help="folds for the pool-only and 10%%-pool protocols")

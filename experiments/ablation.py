@@ -126,7 +126,7 @@ def synthetic(api_data):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data_path", default="data/cicids2017/")
+    ap.add_argument("--data_path", default="data/cicids2017_improved/")
     ap.add_argument("--api_data", default=None)
     ap.add_argument("--output", default="experiments/results/ablation.json")
     ap.add_argument("--skip_cicids", action="store_true")

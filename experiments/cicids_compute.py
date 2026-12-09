@@ -15,7 +15,7 @@ TEMPORAL = ["rf", "knn", "mlp_at", "mlp_dp", "fagi", "fagi_no_dp"]
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data_path", default="data/cicids2017/")
+    ap.add_argument("--data_path", default="data/cicids2017_improved/")
     ap.add_argument("--protocol", choices=["cv", "temporal"], default="cv")
     ap.add_argument("--seeds", type=int, nargs="*", default=CONFIG["seeds"])
     ap.add_argument("--extra", action="store_true", help="ablation variants, sigma sweep, MIA control, k100 (seed 0)")

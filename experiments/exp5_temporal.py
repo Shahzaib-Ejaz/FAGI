@@ -18,7 +18,7 @@ MODELS = [("Random Forest", "rf"), ("k-NN vote (k=8)", "knn"), ("MLP", "mlp"), (
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data_path", default="data/cicids2017/")
+    ap.add_argument("--data_path", default="data/cicids2017_improved/")
     ap.add_argument("--output", default="experiments/results/exp5_temporal.json")
     args = ap.parse_args()
     print("EXPERIMENT 5: temporal split (earlier 70% of each day file trains, later 30% tests)")

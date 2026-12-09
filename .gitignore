@@ -13,3 +13,7 @@ paper/out/
 paper/package-lock.json
 paper/tmlr-style/
 data/unsw_nb15/*.csv
+data/cicids2017_improved/*.csv
+data/cicids2017_improved/.cache/
+data/cicids2017_improved/*.csv
+data/cicids2017_improved/.cache/

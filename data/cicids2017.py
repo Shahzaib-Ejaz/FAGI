@@ -33,14 +33,26 @@ def _find_csvs(data_path: str) -> List[str]:
     found = sorted(glob.glob(os.path.join(data_path, "**", "*.csv"), recursive=True))
     if not found:
         raise FileNotFoundError(
-            f"No CICIDS2017 CSV files under {data_path}. Extract MachineLearningCSV.zip there."
+            f"No CICIDS2017 CSV files under {data_path}. Extract CICIDS2017_improved.zip there (see data/README.md)."
         )
     return found
+
+
+# Corrected release (Engelen et al., WTMC 2021 / CNS 2022): one CSV per day, flows regenerated with a fixed
+# CICFlowMeter and relabelled. It carries identifier columns and marks flows of attacks that did not succeed
+# ("... - Attempted"). We drop the identifiers, drop the attempted flows (neither clearly benign nor a working
+# attack), and sort each day by timestamp so that the file-order split is chronological.
+IMPROVED_ID_COLUMNS = ["id", "Flow ID", "Src IP", "Src Port", "Dst IP", "Timestamp", "Attempted Category"]
 
 
 def _read_one(path: str) -> pd.DataFrame:
     df = pd.read_csv(path, skipinitialspace=True, encoding="latin-1", low_memory=False)
     df.columns = [c.strip() for c in df.columns]
+    if "Attempted Category" in df.columns:
+        df = df.loc[~df["Label"].astype(str).str.contains("Attempted")].copy()
+        df["_ts"] = pd.to_datetime(df["Timestamp"], errors="coerce")
+        df = df.sort_values(["_ts", "id"], kind="mergesort").drop(columns=["_ts"] + IMPROVED_ID_COLUMNS)
+        df = df.reset_index(drop=True)
     df = df.drop(columns=[c for c in DUPLICATE_COLUMNS if c in df.columns])
     df["Label"] = df["Label"].map(normalize_label)
     feats = [c for c in df.columns if c != "Label"]
@@ -112,7 +124,7 @@ def stratified_sample(df: pd.DataFrame, per_class_cap: int, seed: int = 42) -> p
 
 
 def load_cicids2017(
-    data_path: str = "data/cicids2017/",
+    data_path: str = "data/cicids2017_improved/",
     per_class_cap: int = 1000,
     seed: int = 42,
     return_source: bool = False,

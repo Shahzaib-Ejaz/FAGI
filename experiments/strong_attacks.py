@@ -511,7 +511,7 @@ def have(folds, name, f, s, e):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data_path", default="data/cicids2017/")
+    ap.add_argument("--data_path", default="data/cicids2017_improved/")
     ap.add_argument("--protocol", choices=["cv", "temporal"], default="cv")
     ap.add_argument("--seeds", type=int, nargs="*", default=CONFIG["seeds"])
     ap.add_argument("--folds", type=int, nargs="*", default=None)

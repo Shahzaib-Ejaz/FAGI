@@ -192,7 +192,7 @@ def restart_curve(folds):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data_path", default="data/cicids2017/")
+    ap.add_argument("--data_path", default="data/cicids2017_improved/")
     ap.add_argument("--output", default="experiments/results/robust_checks.json")
     ap.add_argument("--skip_restarts", action="store_true", help="reuse restart_curve from an existing output")
     args = ap.parse_args()

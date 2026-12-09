@@ -36,7 +36,7 @@ def compare(per, a, b, field, n_folds, n_seeds):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data_path", default="data/cicids2017/")
+    ap.add_argument("--data_path", default="data/cicids2017_improved/")
     ap.add_argument("--output", default="experiments/results/exp1.json")
     args = ap.parse_args()
     print("EXPERIMENT 1: CICIDS2017 benchmark (5-fold CV; private training set + public reference pool)")

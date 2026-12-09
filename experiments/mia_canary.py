@@ -110,7 +110,7 @@ def run_fold(folds, f):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data_path", default="data/cicids2017/")
+    ap.add_argument("--data_path", default="data/cicids2017_improved/")
     ap.add_argument("--output", default="experiments/results/mia_canary.json")
     args = ap.parse_args()
     print(f"CANARY AUDIT: {N_CANARY} label-flipped private flows per fold, half included in training")
