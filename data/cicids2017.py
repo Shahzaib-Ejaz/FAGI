@@ -149,7 +149,11 @@ class FlowPreprocessor:
     def fit(self, X: np.ndarray) -> "FlowPreprocessor":
         Z = np.sign(X) * np.log1p(np.abs(X))
         self.mean_ = Z.mean(axis=0)
-        self.std_ = Z.std(axis=0) + 1e-6
+        # A feature that is constant in the fitting data keeps unit scale (as in sklearn's StandardScaler).
+        # Dividing by a near-zero std would turn one rare nonzero test value into an outlier of size ~1e6:
+        # in the corrected CICIDS2017, Subflow Bwd Packets is zero for every pool flow of one fold.
+        std = Z.std(axis=0)
+        self.std_ = np.where(std < 1e-6, 1.0, std + 1e-6).astype(np.float32)
         return self
 
     def transform(self, X: np.ndarray) -> np.ndarray:
