@@ -145,7 +145,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        task: [main, robust_checks, attack_checks, extra_controls]
+        task: [main, exp3, robust_checks, attack_checks, extra_controls]
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup-fagi
@@ -165,6 +165,9 @@ jobs:
               python experiments/ablation.py --skip_synthetic
               cp experiments/results/exp1.json experiments/results/mia_canary.json experiments/results/exp5_temporal.json \
                  experiments/results/ablation.json ci_results/ ;;
+            exp3)
+              python experiments/exp3_adversarial_robustness.py --structure_from experiments/results/exp3.json
+              cp experiments/results/exp3.json ci_results/ ;;
             robust_checks)
               python experiments/robust_checks.py
               cp experiments/results/robust_checks.json ci_results/ ;;

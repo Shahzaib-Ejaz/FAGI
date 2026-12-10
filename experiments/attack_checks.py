@@ -10,8 +10,7 @@ Run after strong_attacks.py; reads its cached best examples and adds, from those
   3. A certified lower bound for the k-NN vote: a flow is certainly still detected if, anywhere in its L-inf box,
      at least 6 of its 8 nearest pool flows are malicious. Sufficient condition: the 6th smallest upper bound on
      the distance to a malicious pool flow is below the smallest lower bound on the distance to a benign one.
-  4. Recall at the matched rate per attack label (all folds and seeds), and recall restricted to the labels that
-     occur in the test portion of the file-order split.
+  4. Recall at the matched rate per attack label (all folds and seeds).
   5. How much the k-NN vote's matched recall depends on random tie-breaking (200 draws per fold).
 """
 import argparse
@@ -134,16 +133,11 @@ def main():
     out["knn_tiebreak"] = {"sd": ms(sds), "range": ms(ranges)}
 
     # 4. per-label recall at the matched rate
-    import json
-    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "results", "exp5_temporal.json")) as fh:
-        temporal_test_labels = {k for k, v in json.load(fh)["label_counts"].items() if v.get("test", 0) > 0}
     per = {m: collections.Counter() for m in POOL_MODELS}
     n = collections.Counter()
-    restricted = {m: [] for m in POOL_MODELS}
     for f in range(folds.n_splits):
         d = folds.fold(f)
         lab = d["labels_te"][d["mal"]]
-        keep = np.isin(lab, list(temporal_test_labels))
         for s in CONFIG["seeds"]:
             for l in lab:
                 n[l] += 1
@@ -153,12 +147,7 @@ def main():
                 det = full["final"] + np.random.RandomState(1).uniform(0, js, len(full["final"])) > thr
                 for l in lab[det]:
                     per[m][l] += 1
-                restricted[m].append(float(det[keep].mean()))
     out["per_label"] = {l: {"n": int(n[l]), **{m: per[m][l] / n[l] for m in POOL_MODELS}} for l in sorted(n, key=lambda x: -n[x])}
-    dos = ["DoS Hulk", "DoS Slowhttptest", "DoS slowloris"]
-    out["share_detected_from_dos3"] = {m: sum(per[m][l] for l in dos) / max(1, sum(per[m].values())) for m in POOL_MODELS}
-    out["restricted_to_file_order_test_labels"] = {"labels": sorted(temporal_test_labels), **{m: ms(v) for m, v in restricted.items()}}
-    out["dos3_in_file_order_test"] = sorted(set(dos) & temporal_test_labels)
     save_json(out, args.output)
 
     # 1. and 2. stronger attacks, seed 0
