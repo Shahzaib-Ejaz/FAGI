@@ -1,6 +1,6 @@
 # FAGI — Federated Adversarial Graph Intelligence
 
-Code, data loaders, experiments and results for the paper *FAGI: Measuring the Costs of Adversarial Training, Edge Filtering, and Differential Privacy in Graph-Based Threat Detection* (Shahzaib Ejaz, North American University).
+Code, data loaders, experiments and results for the paper *FAGI: Measuring the Costs of Adversarial Training, Edge Filtering, and Differential Privacy in Graph-Based Threat Detection* (journal version: *Measuring the Costs of Adversarial Training, Edge Filtering and Differential Privacy in a Graph-Based Intrusion Detector*) (Shahzaib Ejaz, North American University).
 
 FAGI combines four components and measures what each one costs and buys:
 
@@ -17,22 +17,23 @@ All results in the paper are in [`experiments/results/paper_results.json`](exper
 
 ## Main findings
 
-Worst-case recall on attacked malicious flows (CICIDS2017, attack budget ε_adv = 0.5, 5 folds × 3 seeds) with every model's threshold set to a 1% false-positive rate on benign test flows. The attacks minimize each model's score: mimicry, transfer, a retrieval-aware neighborhood attack, white-box margin attacks, and score-based random search (`experiments/strong_attacks.py`).
+Worst-case recall on attacked malicious flows (corrected CICIDS2017, attack budget ε_adv = 0.5, 5 folds × 3 seeds) with every model's threshold set to a 1% false-positive rate on benign test flows. The attacks minimize each model's score: mimicry, transfer, a retrieval-aware neighborhood attack, white-box margin attacks, and score-based random search (`experiments/strong_attacks.py`).
 
-| Model | Recall |
-|---|---|
-| FAGI without DP | 28.6% |
-| k-NN vote over the reference pool | 26.2% |
-| FAGI (ε = 2.90) | 14.1% |
-| GNN, no defenses | 11.8% |
-| All MLP variants, random forest, 1D-CNN | 0.0% |
+| Model | Recall | Original labels |
+|---|---|---|
+| k-NN vote over the reference pool | 50.5% | 26.2% |
+| FAGI without DP | 50.2% | 28.6% |
+| FAGI (ε = 3.00) | 47.4% | 14.1% |
+| GNN, no defenses | 43.9% | 11.8% |
+| Random forest | 40.6% | 0.0% |
+| MLP + PGD | 18.0% | 0.0% |
+| MLP, MLP + PGD + DP, 1D-CNN | ≤ 0.7% | 0.0% |
 
-* Adversarial training is what keeps the graph detector working under attack. DP-SGD gives most of that back.
+* Adversarial training raises the graph detector's recall from 43.9% to 50.2%. DP-SGD gives back about half of that on CICIDS2017 (most of it on UNSW-NB15) and costs 0.5 points of clean accuracy.
 * GNNGuard has no measurable effect, and a k-NN vote that needs no training matches FAGI without DP and beats FAGI.
-* The random forest is the most accurate clean detector, but a query attack on its scores leaves 65.4% detected at ε_adv = 0.1 at the matched rate (21.0% at its default threshold) and none at 0.5.
-* Controls (seed 0): DP-SGD's robustness cost is the noise, not clipping or sampling, and retuning the training for privacy does not recover it at ε_adv = 0.5. Models trained only on the public reference pool, with no private record, match or beat FAGI, even when the pool is a ninth the size of the private set.
-* At each model's default threshold the ranking looks different, because the models flag very different amounts of benign traffic. Compare models at a matched false-positive rate.
-* On a file-order split (train on the first 70% of each day file, test on the rest), no model keeps more than 2.8% at this budget.
+* Default thresholds mislead: the random forest flags almost no benign flows at its default threshold and keeps 0.7% of attacked flows there, but 40.6% at the matched rate. Compare models at a matched false-positive rate.
+* The label corrections change the conclusions. On the original release (right column, same pipeline) DP-SGD gave back most of adversarial training's gain and no flat model kept any attacked flow.
+* On a chronological split (train on the first 70% of each day, test on the rest), clean accuracy stays above 99%, but no model keeps more than 18% of attacked flows at this budget.
 
 ## Installation
 
@@ -121,7 +122,7 @@ Every number in the paper is read from `paper_results.json`, so rerunning the ex
 
 ## Datasets
 
-**CICIDS2017** — download `MachineLearningCSV.zip` from the [Canadian Institute for Cybersecurity](https://www.unb.ca/cic/datasets/ids-2017.html) and extract the eight CSV files into `data/cicids2017/`. See [`data/README.md`](data/README.md) for the expected files, checksums and the cleaning steps.
+**CICIDS2017** — download the corrected release `CICIDS2017_improved.zip` from its authors (https://intrusion-detection.distrinet-research.be/CNS2022/Datasets/) and unzip it into `data/cicids2017_improved/`. See [`data/README.md`](data/README.md) for the checksum, the cleaning steps, and the original release used for the comparison in Section V-I.
 
 **UNSW-NB15** — download `UNSW_NB15_training-set.csv` and `UNSW_NB15_testing-set.csv` from the "Training and Testing Sets" folder of the [UNSW-NB15 page](https://research.unsw.edu.au/projects/unsw-nb15-dataset) into `data/unsw_nb15/`. `data/unsw_nb15.py` checks the row counts and records the SHA-256 checksums; `experiments/unsw_benchmark.py` repeats the main comparison on it.
 

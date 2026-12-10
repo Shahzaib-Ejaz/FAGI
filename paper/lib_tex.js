@@ -13,7 +13,7 @@ function arabicRefs(t) {
   if (!SPRINGER) return t;
   const num = (x) => (ROMAN[x] ? String(ROMAN[x]) : x);
   return t
-    .replace(/\b(Sections?) ([IVX]+)(?:-([A-H]))?/g, (_, w, a, b) => `${w} ${num(a)}${b ? "." + (b.charCodeAt(0) - 64) : ""}`)
+    .replace(/\b(Sections?) ([IVX]+)(?:-([A-L]))?/g, (_, w, a, b) => `${w} ${num(a)}${b ? "." + (b.charCodeAt(0) - 64) : ""}`)
     .replace(/\b(Tables?) ([IVX]+)((?:(?:, | and )[IVX]+)*)\b/g, (_, w, a, rest) =>
       `${w} ${num(a)}${rest.replace(/[IVX]+/g, num)}`);
 }

@@ -21,6 +21,7 @@ SERIES = {
     "fagi_no_dp": ("FAGI w/o DP", "#1baf7a", "^", ":"),
     "knn": ("k-NN vote", "#eda100", "D", "-."),
     "mlp_at": ("MLP + PGD", "#6250d6", "v", (0, (5, 1, 1, 1))),
+    "rf": ("Random forest", "#6b7280", "P", (0, (1, 1))),
 }
 
 plt.rcParams.update({

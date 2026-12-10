@@ -1,0 +1,36 @@
+{
+ "files": {
+  "friday.csv": 547557,
+  "monday.csv": 371624,
+  "thursday.csv": 362076,
+  "tuesday.csv": 322078,
+  "wednesday.csv": 496641
+ },
+ "raw_rows": 2099976,
+ "dropped_attempted": 11979,
+ "labels_after_attempted": {
+  "BENIGN": 1582566,
+  "Portscan": 159066,
+  "DDoS": 95144,
+  "Botnet": 736,
+  "Infiltration - Portscan": 71767,
+  "Web Attack - Brute Force": 73,
+  "Infiltration": 36,
+  "Web Attack - XSS": 18,
+  "Web Attack - SQL Injection": 13,
+  "FTP-Patator": 3972,
+  "SSH-Patator": 2961,
+  "DoS Hulk": 158468,
+  "DoS GoldenEye": 7567,
+  "DoS Slowloris": 3859,
+  "DoS Slowhttptest": 1740,
+  "Heartbleed": 11
+ },
+ "n_attack_labels": 15,
+ "temporal_test_only_attacks": [
+  "Heartbleed"
+ ],
+ "temporal_test_only_counts": {
+  "Heartbleed": 11
+ }
+}

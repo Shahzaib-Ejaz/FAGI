@@ -85,7 +85,7 @@ module.exports = function ({ TN, XC, M, pct, pp, fx, int, claim, cfg, nP, nR, eC
       acct("FAGI, 10% pool", M(f10.n_train), cfg.batch_size, cfg.epochs, cfg.dp_sigma, eps10),
       acct("FAGI, canary audit", nP - 100, cfg.batch_size, cfg.epochs, cfg.dp_sigma, CAN.fagi.epsilon),
       acct("Private MLP", nP + nR, cfg.batch_size, cfg.epochs, cfg.dp_sigma, eM),
-      acct("FAGI, file-order split", TPS.private_train, cfg.batch_size, cfg.epochs, cfg.dp_sigma, M(TPB.fagi.epsilon)),
+      acct("FAGI, chronological split", TPS.private_train, cfg.batch_size, cfg.epochs, cfg.dp_sigma, M(TPB.fagi.epsilon)),
       acct("FAGI, API sessions (central)", nSyn, synCfg.batch_size, synCfg.epochs, synCfg.dp_sigma, eS),
       acct("Central DP, federated data", nFedMembers, synCfg.batch_size, synCfg.epochs, synCfg.dp_sigma, M(F0.central_dp.epsilon)),
       acct("Central DP, ε matched", nFedMembers, synCfg.batch_size, synCfg.epochs, M(F0.central_dp_eps_matched.sigma), M(F0.central_dp_eps_matched.epsilon)),
