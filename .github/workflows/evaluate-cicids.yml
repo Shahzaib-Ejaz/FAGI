@@ -42,6 +42,16 @@ jobs:
             attack_checks)
               python experiments/attack_checks.py --threads 4 --output ci_results/attack_checks.json ;;
           esac
+      - name: Print the results into the log (gzip + base64), for sessions that cannot reach artifact storage
+        if: always()
+        run: |
+          for f in ci_results/*.json; do
+            [ -f "$f" ] || continue
+            echo "=====BEGIN $(basename "$f")====="
+            gzip -9c "$f" | base64 -w0
+            echo
+            echo "=====END $(basename "$f")====="
+          done
       - if: always()
         uses: actions/upload-artifact@v4
         with:
