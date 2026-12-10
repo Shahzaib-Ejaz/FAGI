@@ -15,11 +15,23 @@ runs:
         pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cpu
         grep -v '^torch==' requirements-lock.txt | grep -v '^#' > /tmp/req.txt
         pip install -r /tmp/req.txt
-    - name: Download the corrected CICIDS2017 and check its SHA-256
+    # The "data" job downloads the archive once into the Actions cache (not public), so the authors' server sees
+    # one download per run instead of one per job.
+    - name: Restore the corrected CICIDS2017 from the Actions cache
+      id: datacache
+      uses: actions/cache@v4
+      with:
+        path: ci_data/CICIDS2017_improved.zip
+        key: cicids2017-improved-${{ env.DATA_SHA256 }}
+    - name: Download it from its authors' site if the cache is empty
+      if: steps.datacache.outputs.cache-hit != 'true'
       shell: bash
       run: |
+        mkdir -p ci_data
+        curl -fsSL --retry 8 --retry-delay 30 --retry-all-errors --connect-timeout 60 -o ci_data/CICIDS2017_improved.zip "$DATA_URL"
+    - name: Check the SHA-256 and unpack
+      shell: bash
+      run: |
+        echo "$DATA_SHA256  ci_data/CICIDS2017_improved.zip" | sha256sum -c -
         mkdir -p data/cicids2017_improved
-        curl -fsSL --retry 5 --retry-delay 20 -o /tmp/cicids.zip "$DATA_URL"
-        echo "$DATA_SHA256  /tmp/cicids.zip" | sha256sum -c -
-        unzip -q /tmp/cicids.zip -d data/cicids2017_improved
-        rm /tmp/cicids.zip
+        unzip -q -o ci_data/CICIDS2017_improved.zip -d data/cicids2017_improved

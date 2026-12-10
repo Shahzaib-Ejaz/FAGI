@@ -83,7 +83,9 @@ def stronger(folds, name, f, mode):
                 g1 = g1[:, 0, :]
                 g = g1 / (g1.abs().sum(1, keepdim=True) + 1e-12) + 3.0 * g2 / (g2.abs().sum(1, keepdim=True) + 1e-12)
                 z = np.clip(z - sa.step_size(t, 20, eps) * np.sign(g.numpy()), Z0r - eps, Z0r + eps).astype(np.float32)
-    assert np.abs(best.z - Zm).max() <= eps + 1e-5
+    # float32 rounding in the projection grows with the feature's magnitude (standardized values reach a few hundred)
+    tol = 1e-5 + 4 * float(np.spacing(np.float32(np.abs(Zm).max())))
+    assert np.abs(best.z.astype(np.float64) - Zm).max() <= eps + tol
     after = recall(np.asarray(tg.true_score(best.z), dtype=np.float64), thr, js)
     print(f"  {mode:<14} {name:<11} fold {f}: matched recall {before:.4f} -> {after:.4f}", flush=True)
     return before, after

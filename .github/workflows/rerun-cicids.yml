@@ -17,7 +17,15 @@ env:
   PYTHONWARNINGS: ignore
 
 jobs:
+  data:  # fills the Actions cache with the dataset once
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-fagi
+
   compute:  # base models and transfer attacks, one job per (fold, seed); seed 0 also trains the extra variants
+    needs: data
     runs-on: ubuntu-latest
     timeout-minutes: 355
     strategy:
@@ -71,6 +79,7 @@ jobs:
           if-no-files-found: ignore
 
   temporal:  # file-order split: models and attack suite, one job per seed
+    needs: data
     runs-on: ubuntu-latest
     timeout-minutes: 355
     strategy:

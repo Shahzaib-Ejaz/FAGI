@@ -55,7 +55,7 @@ FAMILIES = ("neighborhood", "score_attack", "transfer_strong", "random_search")
 def scores_for(folds, m, f, s_, eps_list):
     """Benign test and pool scores, and per-flow lowest attacked scores (full suite and stored attacks only)."""
     base = sa.base_scores(folds, m, f, s_)
-    out = {"benign_test": base["benign_test"], "benign_pool": base["benign_pool"], "discrete": m in ("knn", "rf"),
+    out = {"benign_test": base["benign_test"], "benign_pool": base["benign_pool"], "discrete": m in ("knn", "rf"), "floor_is_zero": m == "knn",
            "floor": sa.floor_of(m)}
     for e in eps_list:
         full = sa.suite(folds, m, f, s_, e)
@@ -108,7 +108,10 @@ def evaluate(sc, rng, eps_list):
     for e in eps_list:
         row[f"pool_{e}"] = float(np.mean(worst[e] > thr))
     # The attacks stop lowering a flow's score once it is under score_floor, so every threshold must sit above it.
-    row["threshold_above_score_floor"] = float(lowest > sc["floor"])
+    # The k-NN vote is a multiple of 1/k, so a vote below the floor is already its minimum, 0: a threshold at 0
+    # ties with fully evaded flows, and the jitter above breaks those ties at random. (Not so for the forest,
+    # whose floor is above its smallest nonzero probability.)
+    row["threshold_above_score_floor"] = float(lowest > sc["floor"] or bool(sc.get("floor_is_zero")))
     return row
 
 

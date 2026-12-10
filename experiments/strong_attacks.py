@@ -495,7 +495,9 @@ def suite(folds, name, f, s, e):
     out["transfer_strong"] = tr
     out["random_search_curve"] = random_search(tg, Zm, eps, best, iters, rng, mimic, SUITE["rs_checkpoints"])
     out["random_search"] = best.s.copy()
-    assert np.abs(best.z - Zm).max() <= eps + 1e-5
+    # float32 rounding in the projection grows with the feature's magnitude (standardized values reach a few hundred)
+    tol = 1e-5 + 4 * float(np.spacing(np.float32(np.abs(Zm).max())))
+    assert np.abs(best.z.astype(np.float64) - Zm).max() <= eps + tol
     out["final"] = np.asarray(tg.true_score(best.z), dtype=np.float64)
     out["best_z"] = best.z
     out["seconds"] = np.array(float(one["seconds"]) + time.time() - t0)
